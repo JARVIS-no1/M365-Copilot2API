@@ -118,10 +118,8 @@ func (d *debugStore) add(r debugRecord) {
 	if len(d.records) > 500 {
 		d.records = d.records[len(d.records)-500:]
 	}
-	if f, e := os.OpenFile(d.path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600); e == nil {
-		b, _ := json.Marshal(r)
-		_, _ = f.Write(append(b, '\n'))
-		_ = f.Close()
+	if b, e := json.Marshal(r); e == nil {
+		_ = appendPersistentFile("web:debug", d.path, append(b, '\n'), 0600)
 	}
 }
 func (d *debugStore) list() []debugRecord {

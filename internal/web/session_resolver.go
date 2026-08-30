@@ -93,7 +93,7 @@ func openSessionResolver() *sessionResolver {
 }
 
 func (sr *sessionResolver) loadLocked() {
-	if b, err := os.ReadFile(sr.path); err == nil {
+	if b, ok, err := readPersistentFile("web:session_resolver", sr.path); err == nil && ok {
 		var list []sessionBinding
 		if err := json.Unmarshal(b, &list); err == nil {
 			now := time.Now().UTC()
@@ -119,7 +119,7 @@ func (sr *sessionResolver) flush() error {
 	if err != nil {
 		return err
 	}
-	return writeFileAtomic(sr.path, b, 0o600)
+	return writePersistentFile("web:session_resolver", sr.path, b, 0o600)
 }
 
 func (sr *sessionResolver) reindexLocked(s sessionBinding) {

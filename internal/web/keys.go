@@ -42,8 +42,8 @@ func openAPIKeys() *apiKeyStore {
 		p = filepath.Join(h, ".config", "m365-copilot2api", "api-keys.json")
 	}
 	s := newAPIKeyStore(p)
-	b, e := os.ReadFile(p)
-	if e == nil && json.Unmarshal(b, s) == nil {
+	b, ok, e := readPersistentFile("web:api_keys", p)
+	if e == nil && ok && json.Unmarshal(b, s) == nil {
 		migrated := false
 		for i := range s.Keys {
 			if s.Keys[i].Raw != "" {
@@ -70,7 +70,7 @@ func (s *apiKeyStore) flush() error {
 	if err := os.MkdirAll(filepath.Dir(s.Path), 0700); err != nil {
 		return err
 	}
-	return writeFileAtomic(s.Path, b, 0600)
+	return writePersistentFile("web:api_keys", s.Path, b, 0600)
 }
 func keyHash(k string) string { h := sha256.Sum256([]byte(k)); return hex.EncodeToString(h[:]) }
 func (s *apiKeyStore) create(name string) (apiKeyRecord, string, error) {

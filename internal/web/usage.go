@@ -2,6 +2,7 @@ package web
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"log"
 	"os"
@@ -58,12 +59,17 @@ func openUsageLog() *usageLog {
 }
 
 func (s *usageLog) load() {
-	f, err := os.Open(s.Path)
-	if err != nil {
-		return
+	var scanner *bufio.Scanner
+	if b, ok, err := readPersistentFile("web:usage", s.Path); err == nil && ok {
+		scanner = bufio.NewScanner(bytes.NewReader(b))
+	} else {
+		f, err := os.Open(s.Path)
+		if err != nil {
+			return
+		}
+		defer f.Close()
+		scanner = bufio.NewScanner(f)
 	}
-	defer f.Close()
-	scanner := bufio.NewScanner(f)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	for scanner.Scan() {
 		var rec UsageRecord
@@ -105,19 +111,13 @@ func (s *usageLog) flush() error {
 			buf = append(buf, '\n')
 		}
 	}
-	f, err := os.OpenFile(s.Path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	_, err = f.Write(buf)
-	if err != nil {
+	if err := appendPersistentFile("web:usage", s.Path, buf, 0600); err != nil {
 		s.mu.Lock()
 		s.pending = append(pending, s.pending...)
 		s.mu.Unlock()
 		return err
 	}
-	return f.Sync()
+	return nil
 }
 
 func (s *usageLog) snapshot(days int) map[string]any {

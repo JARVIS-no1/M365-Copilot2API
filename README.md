@@ -297,12 +297,15 @@ Railway 推荐步骤：
 
 1. 在 Railway 新建 Project，选择从 GitHub 仓库部署。
 2. 构建方式选择 Dockerfile（仓库已提供 `railway.json`）。
-3. 添加 Volume，并挂载到 `/data`，否则账号 token、API Key、会话和设置会在重启后丢失。
+3. 推荐使用 Neon/Postgres：在 Variables 中设置 `PGSTORE_DSN` 后，账号 token、API Key、会话、设置和用量日志会写入数据库。若不使用数据库，则必须添加 Volume 并挂载到 `/data`。
 4. 在 Variables 中设置下面这些变量：
 
 | 变量 | 示例 | 说明 |
 |------|------|------|
 | `M365_ADMIN_PASSWORD` | `your-long-random-admin-password` | 首次启动管理员密码；不要用 `admin123` |
+| `PGSTORE_DSN` | `postgresql://user:password@host/db?sslmode=require` | Neon/Postgres 连接串；设置后启用数据库持久化 |
+| `PGSTORE_TABLE` | `m365_copilot2api_kv` | 可选，自定义 KV 表名 |
+| `M365_MASTER_KEY` | `long-random-secret` | 推荐设置；用于加密数据库/文件中的 refresh token |
 | `M365_DATA_DIR` | `/data` | 持久化数据目录 |
 | `M365_CONFIG` | `/data/accounts.json` | M365 账号 token 文件 |
 | `M365_TOKEN_CACHE` | `/data/token-cache.json` | token 缓存 |
@@ -312,6 +315,8 @@ Railway 推荐步骤：
 | `M365_IMAGE_TIMEOUT_SECONDS` | `150` | 图片任务超时 |
 
 可选变量：`M365_OUTBOUND_PROXY`、`M365_PROXY_POOL`、`M365_PUBLIC_IDENTITY_POLICY`。通常不要在 Railway 上设置 `M365_LISTEN`，让平台的 `PORT` 自动接管即可。
+
+Neon 快速配置：在 Neon 创建数据库，复制 pooled 或 direct connection string，填入 Railway 的 `PGSTORE_DSN`。建议保留 `sslmode=require`，并设置一个固定的 `M365_MASTER_KEY`，这样数据库中的 refresh token 即使泄露也不会直接明文暴露。
 
 部署完成后打开 Railway 分配的域名，进入 Web 控制台完成账号授权并创建 API Key。生产使用建议启用 Railway 的自定义域名与 HTTPS，并避免把管理后台公开给不可信访问者。
 

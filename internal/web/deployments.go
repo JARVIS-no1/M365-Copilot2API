@@ -43,8 +43,8 @@ var openDeployments = sync.OnceValue(func() *deploymentStore {
 		dir = filepath.Join(h, ".config", "m365-copilot2api")
 	}
 	s := &deploymentStore{path: filepath.Join(dir, "deployments.json")}
-	b, e := os.ReadFile(s.path)
-	if e == nil {
+	b, ok, e := readPersistentFile("web:deployments", s.path)
+	if e == nil && ok {
 		_ = json.Unmarshal(b, s)
 	}
 	return s
@@ -56,14 +56,16 @@ var deploymentHTTPClient = &http.Client{Timeout: 30 * time.Second}
 func (s *deploymentStore) save() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if e := os.MkdirAll(filepath.Dir(s.path), 0700); e != nil {
-		return e
+	if !pgStoreEnabled() {
+		if e := os.MkdirAll(filepath.Dir(s.path), 0700); e != nil {
+			return e
+		}
 	}
 	b, e := json.MarshalIndent(s, "", "  ")
 	if e != nil {
 		return e
 	}
-	return writeFileAtomic(s.path, b, 0600)
+	return writePersistentFile("web:deployments", s.path, b, 0600)
 }
 func randomState() string {
 	b := make([]byte, 24)

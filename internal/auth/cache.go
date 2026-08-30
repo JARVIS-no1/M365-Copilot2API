@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"m365-copilot2api/internal/pgstore"
 	"os"
 	"path/filepath"
 	"strings"
@@ -229,6 +230,33 @@ func OpenStore(path string) (*Store, error) {
 	}
 	cleanupStaleTmp(path)
 	s := &Store{path: path, data: Cache{Accounts: []AccountToken{}}}
+	if pgstore.Enabled() {
+		b, ok, err := pgstore.Read("auth", path)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return s, nil
+		}
+		if err := json.Unmarshal(b, &s.data); err != nil {
+			return nil, err
+		}
+		for i := range s.data.Accounts {
+			a := &s.data.Accounts[i]
+			if dec, err := decryptRefreshToken(a.RefreshToken); err == nil {
+				a.RefreshToken = dec
+			} else if isEncrypted(a.RefreshToken) {
+				log.Printf("[security] WARNING: failed to decrypt refresh token for account %s (email=%s): %v. Token kept as-is; refresh will fail until M365_MASTER_KEY matches the encryption key.", a.ID, a.Email, err)
+			}
+			if a.OID == "" {
+				a.OID = a.ID
+			}
+			if a.ID == "" {
+				a.ID = a.OID
+			}
+		}
+		return s, nil
+	}
 	b, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
 		return s, nil
@@ -277,6 +305,9 @@ func (s *Store) saveLocked() error {
 	b, err := json.MarshalIndent(encData, "", "  ")
 	if err != nil {
 		return err
+	}
+	if pgstore.Enabled() {
+		return pgstore.Write("auth", s.path, b)
 	}
 	return writeFileAtomic(s.path, b, 0o600)
 }

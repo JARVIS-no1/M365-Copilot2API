@@ -74,7 +74,7 @@ func checkPassword(hash, plain string) bool {
 
 func readPersistedAdminData() (adminPasswordData, bool) {
 	primary, legacy := adminPasswordPaths()
-	if b, err := os.ReadFile(primary); err == nil && strings.TrimSpace(string(b)) != "" {
+	if b, ok, err := readPersistentFile("web:admin_password", primary); err == nil && ok && strings.TrimSpace(string(b)) != "" {
 		trimmed := strings.TrimSpace(string(b))
 		var data adminPasswordData
 		if err := json.Unmarshal([]byte(trimmed), &data); err == nil && data.Hash != "" {
@@ -114,7 +114,7 @@ func readPersistedAdminData() (adminPasswordData, bool) {
 func loadAdminCredentials() (string, []string, bool, error) {
 	primary, legacy := adminPasswordPaths()
 
-	if b, err := os.ReadFile(primary); err == nil && strings.TrimSpace(string(b)) != "" {
+	if b, ok, err := readPersistentFile("web:admin_password", primary); err == nil && ok && strings.TrimSpace(string(b)) != "" {
 		trimmed := strings.TrimSpace(string(b))
 		var data adminPasswordData
 		if err := json.Unmarshal([]byte(trimmed), &data); err == nil && data.Hash != "" {
@@ -228,8 +228,10 @@ func loadAdminPassword() (string, bool, error) {
 
 func saveAdminPasswordWithHistory(newHash string, history []string, oldHash string) error {
 	primary, _ := adminPasswordPaths()
-	if err := os.MkdirAll(filepath.Dir(primary), 0700); err != nil {
-		return err
+	if !pgStoreEnabled() {
+		if err := os.MkdirAll(filepath.Dir(primary), 0700); err != nil {
+			return err
+		}
 	}
 	newHistory := []string{}
 	if oldHash != "" {
@@ -245,7 +247,7 @@ func saveAdminPasswordWithHistory(newHash string, history []string, oldHash stri
 		return err
 	}
 	b = append(b, '\n')
-	return writeFileAtomic(primary, b, 0600)
+	return writePersistentFile("web:admin_password", primary, b, 0600)
 }
 
 func saveAdminPassword(password string) error {
@@ -266,7 +268,7 @@ func saveAdminPassword(password string) error {
 	} else {
 		// try to get old hash via load credentials without env fallback to avoid env pollution
 		primary, _ := adminPasswordPaths()
-		if b, err := os.ReadFile(primary); err == nil {
+		if b, ok, err := readPersistentFile("web:admin_password", primary); err == nil && ok {
 			var d adminPasswordData
 			if json.Unmarshal(b, &d) == nil && d.Hash != "" {
 				history = d.History

@@ -78,8 +78,8 @@ func openConversationManager() *conversationManager {
 }
 
 func (cm *conversationManager) loadLocked() {
-	b, err := os.ReadFile(cm.path)
-	if err != nil {
+	b, ok, err := readPersistentFile("web:conversations", cm.path)
+	if err != nil || !ok {
 		return
 	}
 	var p conversationPersist
@@ -105,7 +105,7 @@ func (cm *conversationManager) flush() error {
 	if err != nil {
 		return err
 	}
-	return writeFileAtomic(cm.path, b, 0o600)
+	return writePersistentFile("web:conversations", cm.path, b, 0o600)
 }
 
 func (cm *conversationManager) Record(conversationID, accountID, title string) {

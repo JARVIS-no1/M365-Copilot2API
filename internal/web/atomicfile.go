@@ -1,9 +1,48 @@
 package web
 
 import (
+	"m365-copilot2api/internal/pgstore"
 	"os"
 	"path/filepath"
 )
+
+func readPersistentFile(namespace, path string) ([]byte, bool, error) {
+	if pgstore.Enabled() {
+		return pgstore.Read(namespace, path)
+	}
+	b, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	return b, true, nil
+}
+
+func writePersistentFile(namespace, path string, b []byte, perm os.FileMode) error {
+	if pgstore.Enabled() {
+		return pgstore.Write(namespace, path, b)
+	}
+	return writeFileAtomic(path, b, perm)
+}
+
+func appendPersistentFile(namespace, path string, b []byte, perm os.FileMode) error {
+	if pgstore.Enabled() {
+		return pgstore.Append(namespace, path, b)
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, perm)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	if _, err := f.Write(b); err != nil {
+		return err
+	}
+	return f.Sync()
+}
+
+func pgStoreEnabled() bool { return pgstore.Enabled() }
 
 func fsyncDir(dir string) error {
 	d, err := os.Open(dir)

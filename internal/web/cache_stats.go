@@ -57,8 +57,8 @@ var cacheStats = openCacheStats()
 func openCacheStats() *CacheStats {
 	p := statsPath()
 	s := &CacheStats{KeyStats: make(map[string]*KeyStat), path: p}
-	b, err := os.ReadFile(p)
-	if err == nil {
+	b, ok, err := readPersistentFile("web:cache_stats", p)
+	if err == nil && ok {
 		json.Unmarshal(b, s)
 		if s.KeyStats == nil {
 			s.KeyStats = make(map[string]*KeyStat)
@@ -158,10 +158,12 @@ func (s *CacheStats) flush() error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0700); err != nil {
-		return err
+	if !pgStoreEnabled() {
+		if err := os.MkdirAll(filepath.Dir(s.path), 0700); err != nil {
+			return err
+		}
 	}
-	return writeFileAtomic(s.path, b, 0600)
+	return writePersistentFile("web:cache_stats", s.path, b, 0600)
 }
 
 func EstimateTokens(text string) int64 {

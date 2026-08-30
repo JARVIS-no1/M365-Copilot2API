@@ -128,7 +128,7 @@ func settingsPath() string {
 
 var openSettingsStore = sync.OnceValue(func() *settingsStore {
 	s := &settingsStore{path: settingsPath(), v: defaultRuntimeSettings()}
-	if b, e := os.ReadFile(s.path); e == nil {
+	if b, ok, e := readPersistentFile("web:settings", s.path); e == nil && ok {
 		_ = json.Unmarshal(b, &s.v)
 	}
 	if e := validateSettings(s.v); e != nil {
@@ -225,10 +225,12 @@ func (s *settingsStore) save(v runtimeSettings) error {
 		return e
 	}
 	b, _ := json.MarshalIndent(v, "", "  ")
-	if e := os.MkdirAll(filepath.Dir(s.path), 0700); e != nil {
-		return e
+	if !pgStoreEnabled() {
+		if e := os.MkdirAll(filepath.Dir(s.path), 0700); e != nil {
+			return e
+		}
 	}
-	if e := writeFileAtomic(s.path, b, 0600); e != nil {
+	if e := writePersistentFile("web:settings", s.path, b, 0600); e != nil {
 		return e
 	}
 	s.mu.Lock()

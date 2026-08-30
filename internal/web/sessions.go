@@ -35,7 +35,7 @@ func openSessionStore() *sessionStore {
 	}
 	s := &sessionStore{path: path, data: map[string]conversation{}}
 	s.persist = &persistStore{flush: s.flush}
-	if b, err := os.ReadFile(path); err == nil {
+	if b, ok, err := readPersistentFile("web:sessions", path); err == nil && ok {
 		if err := json.Unmarshal(b, &s.data); err != nil {
 			log.Printf("[sessions] failed to unmarshal %s: %v", path, err)
 		}
@@ -51,10 +51,12 @@ func (s *sessionStore) flush() error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
-		return err
+	if !pgStoreEnabled() {
+		if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
+			return err
+		}
 	}
-	return writeFileAtomic(s.path, b, 0o600)
+	return writePersistentFile("web:sessions", s.path, b, 0o600)
 }
 
 func (s *sessionStore) list() []conversation {
@@ -123,7 +125,7 @@ func openUserSessionStore(ttl time.Duration) *userSessionStore {
 	}
 	s := &userSessionStore{path: path, data: map[string]userSession{}, ttl: ttl}
 	s.persist = &persistStore{flush: s.flush}
-	if b, err := os.ReadFile(path); err == nil {
+	if b, ok, err := readPersistentFile("web:user_sessions", path); err == nil && ok {
 		if err := json.Unmarshal(b, &s.data); err != nil {
 			log.Printf("[user-sessions] failed to unmarshal %s: %v", path, err)
 		}
@@ -140,10 +142,12 @@ func (s *userSessionStore) flush() error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
-		return err
+	if !pgStoreEnabled() {
+		if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
+			return err
+		}
 	}
-	return writeFileAtomic(s.path, b, 0o600)
+	return writePersistentFile("web:user_sessions", s.path, b, 0o600)
 }
 
 func (s *userSessionStore) evictLocked() {

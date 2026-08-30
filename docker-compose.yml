@@ -21,6 +21,9 @@ services:
       M365_PUBLIC_IDENTITY_POLICY: "${M365_PUBLIC_IDENTITY_POLICY:-false}"
       M365_OUTBOUND_PROXY: "${M365_OUTBOUND_PROXY:-}"
       M365_PROXY_POOL: "${M365_PROXY_POOL:-}"
+      PGSTORE_DSN: "${PGSTORE_DSN:-}"
+      PGSTORE_TABLE: "${PGSTORE_TABLE:-m365_copilot2api_kv}"
+      M365_MASTER_KEY: "${M365_MASTER_KEY:-}"
     volumes:
       - ./data:/data
       - ./secrets/m365_admin_password:/run/secrets/m365_admin_password:ro
